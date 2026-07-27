@@ -1,0 +1,25 @@
+{
+  "metadata" : {
+    "realm" : "/",
+    "entityType" : "UsernameCollectorNode",
+    "entityId" : "default/d0990b1c-e23d-4f0c-a32d-af3c4a1cd16e",
+    "uid" : "ou=d0990b1c-e23d-4f0c-a32d-af3c4a1cd16e,ou=default,ou=OrganizationConfig,ou=1.0,ou=UsernameCollectorNode,ou=services,%BASE_DN%",
+    "sunServiceID" : "instance",
+    "objectClass" : [
+      "sunServiceComponent",
+      "top"
+    ],
+    "pathParams" : { },
+    "ou" : [
+      "d0990b1c-e23d-4f0c-a32d-af3c4a1cd16e"
+    ]
+  },
+  "data" : {
+    "_id" : "default/d0990b1c-e23d-4f0c-a32d-af3c4a1cd16e",
+    "_type" : {
+      "_id" : "UsernameCollectorNode",
+      "name" : "UsernameCollectorNode",
+      "collection" : false
+    }
+  }
+}

@@ -1,0 +1,122 @@
+stages:
+  - deploy-resources
+  - manual-restart
+
+include: '/templates/variables.yml'
+
+
+.kubeconfig: &kubeconfig
+  - aws eks update-kubeconfig --region ${EKS_REGION} --name ${CLUSTER_NAME} --role-arn ${TENANT_ROLE}
+
+.populate-secrets: &populate-secrets |
+    cat ${DS_KEYSTORE} | base64 -d > ./conf_yaml/${DEPLOY_FOLDER}/ds/keystore.bcfks
+    cat ${DS_KEYSTORE_PIN} > ./conf_yaml/${DEPLOY_FOLDER}/ds/keystore.pin.bcfks
+
+    cat ${IG_KEYSTORE} | base64 -d > ./conf_yaml/${DEPLOY_FOLDER}/ig/keystore.bcfks
+    cat ${IG_KEYSTORE_PASS} > ./conf_yaml/${DEPLOY_FOLDER}/ig/keystore.pass.bcfks
+
+    cat ${DS_PW_DIRMANAGER} > ./conf_yaml/${DEPLOY_FOLDER}/ds/dirmanager.pw
+    cat ${DS_PW_MONITOR} > ./conf_yaml/${DEPLOY_FOLDER}/ds/monitor.pw
+    cat ${DS_PW_MONITOR} > ./conf_yaml/${DEPLOY_FOLDER}/prometheus/ds_monitor.pw
+
+    cat ${AM_KEYSTORE} | base64 -d > ./conf_yaml/${DEPLOY_FOLDER}/apps/am/keystore.bcfks
+
+    cat ${AM_KEYSTORE_PASS} > ./conf_yaml/${DEPLOY_FOLDER}/apps/am/.storepass
+    cat ${AM_KEY_PASS} > ./conf_yaml/${DEPLOY_FOLDER}/apps/am/.keypass
+    cat ${AM_USERNAME} > ./conf_yaml/${DEPLOY_FOLDER}/apps/am/username
+    echo "${AM_PROMETHEUS_PASSWORD}" > ./conf_yaml/${DEPLOY_FOLDER}/prometheus/am_prometheus.pw
+
+    cat ${AMSTER_ID_RSA} > ./conf_yaml/${DEPLOY_FOLDER}/apps/amster/id_rsa
+    cat ${AMSTER_ID_RSA_PUB} > ./conf_yaml/${DEPLOY_FOLDER}/apps/amster/id_rsa.pub
+
+    cat ${IDM_KEYSTORE} | base64 -d > ./conf_yaml/${DEPLOY_FOLDER}/apps/idm/keystore.bcfks
+    cat ${IDM_PW_PROMETHEUS} > ./conf_yaml/${DEPLOY_FOLDER}/prometheus/idm_prometheus.pw
+
+    base64 -d < "${TRUSTSTORE}" > ./conf_yaml/${DEPLOY_FOLDER}/base-cdm/cacerts
+    cp "${TRUSTSTORE_PASS}" ./conf_yaml/${DEPLOY_FOLDER}/base-cdm/truststore.pin
+
+    cat ${APP_TLS_KEY} > ./conf_yaml/${DEPLOY_FOLDER}/ingress/tls.key
+    cat ${APP_TLS_CRT} > ./conf_yaml/${DEPLOY_FOLDER}/ingress/tls.crt
+
+    pushd ./conf_yaml/${DEPLOY_FOLDER}/apps/amster
+    tar -czf amster-import.tar.gz config
+    tar -czf amster-scripts.tar.gz -C scripts .
+    popd
+    
+
+
+######
+# Deploy Resources
+######
+.deploy-resources:
+  stage: deploy-resources
+  image: "${SHARED_ECR_REPO}/cms_gitlab_repository/deployer:latest"
+  tags:
+    - privileged
+  script:
+    - export K8_NAMESPACE="${CLUSTER_NAMESPACE}"
+    - echo "Deploying to namespace ${K8_NAMESPACE}"
+    - *populate-secrets
+    - envsubst.sh ./conf_yaml "*.yaml"
+    - envsubst.sh ./conf_yaml "env_vars.*"
+    - envsubst.sh ./conf_yaml "secrets.*"
+    - *kubeconfig
+    - |
+      echo "Clearing ldif-importer and amster jobs"
+      kubectl -n $K8_NAMESPACE delete job ldif-importer || true
+      kubectl -n $K8_NAMESPACE delete job amster || true
+      echo "Bringing up base..."
+      kustomize build conf_yaml/${DEPLOY_FOLDER}/base-cdm | kubectl apply -f -
+      echo "Bringing up DS..."
+      kustomize build conf_yaml/${DEPLOY_FOLDER}/ds | kubectl apply -f -
+      echo "Done up DS..."
+      sleep 2
+      # TODO Add timeout
+      avail=0
+      while [ $avail -le 0 ];
+      do
+        avail=`kubectl -n ${K8_NAMESPACE} get statefulset ds-cts -o jsonpath='{.status.availableReplicas}'`
+      done
+      echo "DS-CTS is up..."
+      avail=0
+      while [ $avail -le 0 ];
+      do
+        avail=`kubectl -n ${K8_NAMESPACE} get statefulset ds-idrepo -o jsonpath='{.status.availableReplicas}'`
+      done
+
+      echo "DS-Idrepo is up..."
+      echo "Bringing up apps..."
+      
+      kustomize build conf_yaml/${DEPLOY_FOLDER}/apps | kubectl apply -f -
+      kustomize build conf_yaml/${DEPLOY_FOLDER}/ig | kubectl apply -f -
+      kustomize build conf_yaml/${DEPLOY_FOLDER}/prometheus | kubectl apply -f -
+
+
+
+.stop-deployment:
+  stage: deploy-resources
+  tags:
+    - privileged
+  script:
+    - *populate-secrets
+    - envsubst.sh ./conf_yaml *.yaml
+    - envsubst.sh ./conf_yaml env_vars.*
+    - envsubst.sh ./conf_yaml secrets.*
+    - *kubeconfig
+    - kustomize build conf_yaml/${DEPLOY_FOLDER}/base-cdm | kubectl delete -f -
+    - kustomize build conf_yaml/${DEPLOY_FOLDER}/ds | kubectl delete -f -
+    - kustomize build conf_yaml/${DEPLOY_FOLDER}/apps | kubectl delete -f -
+    - kustomize build conf_yaml/${DEPLOY_FOLDER}/ig | kubectl delete -f -
+
+.manual-restart:
+  tags:
+    - privileged
+  script:
+      - *kubeconfig
+      - kubectl -n ${K8_NAMESPACE} rollout restart statefulset ds-cts
+      - kubectl -n ${K8_NAMESPACE} rollout restart statefulset ds-idrepo
+      - kubectl -n ${K8_NAMESPACE} rollout restart deployment am
+      - kubectl -n ${K8_NAMESPACE} rollout restart deployment idm
+      - kubectl -n ${K8_NAMESPACE} rollout restart deployment ig
+
+

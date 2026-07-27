@@ -1,0 +1,28 @@
+{
+  "metadata" : {
+    "realm" : null,
+    "entityType" : "ScriptingService",
+    "entityId" : "default/LIBRARY",
+    "uid" : "ou=LIBRARY,ou=default,ou=GlobalConfig,ou=1.0,ou=ScriptingService,ou=services,ou=am-config",
+    "sunServiceID" : "scriptContext",
+    "objectClass" : [
+      "top",
+      "sunServiceComponent"
+    ],
+    "pathParams" : { },
+    "ou" : null
+  },
+  "data" : {
+    "_type" : {
+      "_id" : "ScriptingService",
+      "name" : "ScriptingService",
+      "collection" : false
+    },
+    "_id" : "default/LIBRARY",
+    "i18nKey" : "script-type-16",
+    "languages" : [
+      "JAVASCRIPT"
+    ],
+    "defaultScript" : "[Empty]"
+  }
+}

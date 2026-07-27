@@ -1,0 +1,208 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: am
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: am
+  template:
+    metadata:
+      labels:
+        app: am
+      annotations:
+        "cluster-autoscaler.kubernetes.io/safe-to-evict": "true"
+    spec:
+      initContainers:
+      # This init container copies the "immutable" configuration from the Docker image
+      # to shared volume that is mounted by the am container. Putting this on an emptyDir volume
+      # preserves configuration across container restarts (for example, if AM crashes or suffers an OOM kill from k8s).
+      # This is most useful in development environments, so users do not lose their changes if the pod restarts.
+      - name: fbc-init
+        image: am
+        imagePullPolicy: Always
+        volumeMounts:
+        - mountPath: /fbc
+          name: fbc
+        command:
+        - /bin/bash
+        - -c
+        - |
+          if [ -d /fbc/config ];
+          then
+            echo "Existing openam configuration found. Skipping copy"
+          else
+            echo "Copying docker image configuration files to the shared volume"
+            cd /home/forgerock/openam
+            cp -r .homeVersion * /fbc
+          fi
+      - name: truststore-init
+        image: am
+        imagePullPolicy: Always
+        volumeMounts:
+        - name: truststore
+          mountPath: /home/forgerock/truststore
+          subPath: cacerts
+        - name: new-truststore
+          mountPath: /truststore
+        command: ["/home/forgerock/import-pem-certs.sh"]
+        env:
+        - name: AM_TRUSTSTORE
+          value: /home/forgerock/truststore
+        - name: TRUSTSTORE_PATH
+          value: /truststore/amtruststore
+        - name: TRUSTSTORE_TYPE
+          value: JKS
+        - name: TRUSTSTORE_PROVIDER
+          value: SUN
+        - name: TRUSTSTORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: truststore
+              key: truststore.pin
+        - name: KEYSTORE_FILE
+          value: keystore.bcfks
+        # secret agent generated truststore.
+        #- name: AM_PEM_TRUSTSTORE
+        #  value: "/var/run/secrets/truststore/cacerts"
+        # cert-manager truststore used for the connection to DS
+        #- name: AM_PEM_TRUSTSTORE_DS
+        #  value: "/var/run/secrets/truststore/ca.crt"
+      containers:
+      - name: openam
+        image: am
+        imagePullPolicy: Always
+        command:
+          - bash
+          - /home/forgerock/docker-entrypoint.sh
+        env:
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: AM_STORES_SSL_ENABLED
+          value: "true"
+        - name: TRUSTSTORE_PATH
+          value: /home/forgerock/amtruststore
+        - name: TRUSTSTORE_TYPE
+          value: JKS
+        - name: TRUSTSTORE_PROVIDER
+          value: SUN
+        - name: TRUSTSTORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: truststore
+              key: truststore.pin
+        - name: AM_STORES_USER_TYPE
+          value: LDAPv3ForForgeRockIAM
+        - name: KEYSTORE_FILE
+          value: keystore.bcfks
+        envFrom:
+        - secretRef:
+            name: am-env-secrets
+        - configMapRef:
+            name: platform-config
+        - secretRef:
+            name: amster-env-secrets # Needed for public amster key
+        - secretRef:
+            name: ds-env-secrets # passwords for cts, userstore, etc
+        startupProbe:
+          httpGet:
+            path: /am/json/health/live
+            port: 8080
+          failureThreshold: 40
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /am/json/health/live
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /am/json/health/ready
+            port: 8080
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          timeoutSeconds: 5
+        resources:
+          limits:
+            memory: 1800Mi
+          requests:
+            memory: 1800Mi
+            cpu: 250m
+        volumeMounts:
+        - name: new-truststore
+          mountPath: /home/forgerock/amtruststore
+          subPath: amtruststore
+        - name: am-secrets
+          mountPath: /var/run/secrets/am
+        - name: amster-key
+          mountPath: /var/run/secrets/amster
+        - name: fbc
+          mountPath: /home/forgerock/openam
+        - name: am-logback
+          mountPath: /home/forgerock/logging
+        - mountPath: /home/forgerock/openam/var/audit
+          name: am-audit-logs
+        - mountPath: /opt/java-gc
+          name: gc-logs
+
+      #Fluent-Bit sidecar to read audit logs
+      - image: ${FLUENT_BIT_ECR_REPO}
+        name: fluentbit
+        imagePullPolicy: Always
+        env:
+        - name: APP_NAME
+          valueFrom: 
+            fieldRef:
+              fieldPath: metadata.labels['app']
+        volumeMounts:
+        - name: am-audit-fb-config
+          mountPath: /fluent-bit/etc
+        - name: fluent-bit-state
+          mountPath: /fluent-bit/etc/state/
+        - name: am-audit-logs
+          mountPath: /home/forgerock/openam/var/audit
+        - name: gc-logs
+          mountPath: /opt/java-gc
+      terminationGracePeriodSeconds: 10
+      # Shared volume that holds the AM configuration.
+      volumes:
+      - name: fbc
+        emptyDir: {}
+      - name: am-secrets
+        projected:
+          sources:
+          - secret:
+              name: am-passwords
+          - secret:
+              name: am-keystore
+      - name: am-audit-logs
+        emptyDir: {}
+      - name: gc-logs
+        emptyDir: {}
+      - name: fluent-bit-state
+        emptyDir: {}
+      - name: am-audit-fb-config
+        configMap:
+          name: am-audit-fb-config
+      - name: amster-key
+        secret:
+          secretName: amster
+          items:
+          - key: id_rsa.pub
+            path: authorized_keys
+      - name: truststore
+        secret:
+          secretName: truststore
+      - name: new-truststore
+        emptyDir: {}
+      - name: am-logback
+        configMap:
+          name: am-logback

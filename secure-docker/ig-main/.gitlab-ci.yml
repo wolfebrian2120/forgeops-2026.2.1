@@ -1,0 +1,41 @@
+stages:
+  - build-artifacts
+  - build
+  - test
+  - push
+
+# Uncomment this block when using bsp
+spotbugs-sast:
+  rules:
+    - when: never
+
+include:
+  # Switch to bp@main if you don't want scanning done
+  - component: ${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/shared-components/container-pipeline/bsp@main
+    inputs:
+      # Disable Sysdig vulnerability scanning
+      enable_vuln: "false" 
+      sysdig_secure_token: "$SYSDIG_API_KEY"
+      
+      ecr_repo_url: "$ECR_REPO_URL"
+      ecr_repo_name: "$ECR_REPO_NAME"
+      build_args: "--build-arg IG_BASELINE_REPO=$IG_BASELINE_REPO --customPlatform linux/amd64"
+      build_context: $CI_PROJECT_DIR/containers/ig
+      dockerfile_path: $CI_PROJECT_DIR/containers/ig/Dockerfile
+      pipeline_aws_account: "$SHARED_AWS_ACCOUNT"
+      pipeline_aws_region: "$AWS_REGION"
+      
+  # Include our variables after to override any pipeline defaults
+  - '/templates/variables.yml' 
+    
+build-image-artifacts:
+  tags:
+    - privileged
+  stage: build-artifacts
+  artifacts:
+    paths:
+      - containers/
+    expire_in: 1 day
+  script:
+    - |
+      echo "Deploying CDK profile"

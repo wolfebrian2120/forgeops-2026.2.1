@@ -1,0 +1,23 @@
+{
+  "metadata" : {
+    "realm" : "/",
+    "entityType" : "AgentDataStoreDecisionNode",
+    "entityId" : "default/7a910023-cad2-4f49-9ce0-1a0c711613d3",
+    "uid" : "ou=7a910023-cad2-4f49-9ce0-1a0c711613d3,ou=default,ou=OrganizationConfig,ou=1.0,ou=AgentDataStoreDecisionNode,ou=services,ou=am-config",
+    "sunServiceID" : "instance",
+    "objectClass" : [
+      "top",
+      "sunServiceComponent"
+    ],
+    "pathParams" : { },
+    "ou" : null
+  },
+  "data" : {
+    "_type" : {
+      "_id" : "AgentDataStoreDecisionNode",
+      "name" : "AgentDataStoreDecisionNode",
+      "collection" : false
+    },
+    "_id" : "default/7a910023-cad2-4f49-9ce0-1a0c711613d3"
+  }
+}

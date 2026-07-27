@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ldif-importer
+spec:
+  template:
+    metadata:
+      labels:
+        app: ldif-importer
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: ldif-importer
+        image: ldif-importer
+        envFrom:
+        - secretRef:
+            name: ds-env-secrets
+        - configMapRef:
+            name: platform-config
+        volumeMounts:
+        - mountPath: /var/run/secrets/opendj-passwords
+          name: passwords
+      volumes:
+      - name: passwords
+        secret:
+          secretName: ds-passwords

@@ -1,0 +1,5 @@
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: JAVA_OPTS
+    value: "-Djavax.net.ssl.trustStoreType=FIPS -Dorg.bouncycastle.jca.enable_jks=true"

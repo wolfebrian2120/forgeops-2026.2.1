@@ -1,0 +1,25 @@
+{
+  "metadata" : {
+    "realm" : "/",
+    "entityType" : "PasswordCollectorNode",
+    "entityId" : "default/b0faff37-78ad-492f-a614-9b96814e6915",
+    "uid" : "ou=b0faff37-78ad-492f-a614-9b96814e6915,ou=default,ou=OrganizationConfig,ou=1.0,ou=PasswordCollectorNode,ou=services,%BASE_DN%",
+    "sunServiceID" : "instance",
+    "objectClass" : [
+      "sunServiceComponent",
+      "top"
+    ],
+    "pathParams" : { },
+    "ou" : [
+      "b0faff37-78ad-492f-a614-9b96814e6915"
+    ]
+  },
+  "data" : {
+    "_id" : "default/b0faff37-78ad-492f-a614-9b96814e6915",
+    "_type" : {
+      "_id" : "PasswordCollectorNode",
+      "name" : "PasswordCollectorNode",
+      "collection" : false
+    }
+  }
+}

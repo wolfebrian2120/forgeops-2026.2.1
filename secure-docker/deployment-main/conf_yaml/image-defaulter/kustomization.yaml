@@ -1,0 +1,25 @@
+kind: Component
+apiVersion: kustomize.config.k8s.io/v1alpha1
+labels:
+  - includeSelectors: true
+    pairs:
+      app.kubernetes.io/part-of: forgerock
+images:
+- name: am
+  newName: ${AM_IMAGE_REPO}
+- name: amster
+  newName: ${AMSTER_IMAGE_REPO}
+- name: ds
+  newName: ${DS_IMAGE_REPO}
+- name: idm
+  newName: ${IDM_IMAGE_REPO}
+- name: ig
+  newName: ${IG_IMAGE_REPO}
+- name: admin-ui
+  newName: ${ADMIN_UI_IMAGE_REPO}
+- name: enduser-ui
+  newName: ${ENDUSER_UI_IMAGE_REPO}
+- name: login-ui
+  newName: ${LOGIN_UI_IMAGE_REPO}
+- name: ldif-importer
+  newName: ${LDIF_IMPORTER_IMAGE_REPO}

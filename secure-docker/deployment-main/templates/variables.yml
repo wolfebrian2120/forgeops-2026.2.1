@@ -1,0 +1,37 @@
+variables:
+    DEV_BRANCH: "development"
+    TEST_BRANCH: "testing"
+    PROD_BRANCH: "main"
+    INT_BRANCH: "integration"
+
+    TENANT_ROLE: "arn:${AWS_PARTITION}:iam::${SHARED_AWS_ACCOUNT}:role/cms_gitlab_role"
+    
+    # Customer customized images
+    # Hardcoded to us-east-2 so images are ALWAYS pulled from the central registry
+    TENANT_ECR_REPO: "${SHARED_AWS_ACCOUNT}.dkr.ecr.us-east-2.amazonaws.com"
+    SHARED_ECR_REPO: "${SHARED_AWS_ACCOUNT}.dkr.ecr.us-east-2.amazonaws.com"
+
+    AM_IMAGE_REPO: "${TENANT_ECR_REPO}/cms_gitlab_repository/am"
+    DS_IMAGE_REPO: "${TENANT_ECR_REPO}/cms_gitlab_repository/ds"
+    IDM_IMAGE_REPO: "${TENANT_ECR_REPO}/cms_gitlab_repository/idm"
+    IG_IMAGE_REPO: "${TENANT_ECR_REPO}/cms_gitlab_repository/ig"
+    AMSTER_IMAGE_REPO: "${TENANT_ECR_REPO}/cms_gitlab_repository/amster"
+
+    # Non-customized images    
+    # Change ${AWS_REGION} to us-east-2
+    FLUENT_BIT_ECR_REPO: "${SHARED_AWS_ACCOUNT}.dkr.ecr.us-east-2.amazonaws.com/cms_gitlab_repository/fluentbit:latest"
+    GIT_IMAGE: "${SHARED_ECR_REPO}/cms_gitlab_repository/bitnami/git:latest"
+
+    ADMIN_UI_IMAGE_REPO: "${SHARED_ECR_REPO}/cms_gitlab_repository/platform-admin-ui"
+    ENDUSER_UI_IMAGE_REPO: "${SHARED_ECR_REPO}/cms_gitlab_repository/platform-enduser-ui"
+    LOGIN_UI_IMAGE_REPO: "${SHARED_ECR_REPO}/cms_gitlab_repository/platform-login-ui"
+    LDIF_IMPORTER_IMAGE_REPO: "${SHARED_ECR_REPO}/cms_gitlab_repository/ldif-importer"
+
+    # Ingress Variables
+    FQDN: $INGRESS_HOSTNAME
+    FQDN_IG: $IG_HOSTNAME
+    K8_NAMESPACE: $CLUSTER_NAMESPACE
+
+    # Variables defined as CI/CD vars
+    # See VARIABLES.md
+    

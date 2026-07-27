@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fb-config
+data:
+  fluent-bit.conf: |-
+    [SERVICE]
+        Flush                     5
+        Log_Level                 info
+        Daemon                   off
+        Parsers_File             parsers.conf
+
+    [INPUT]
+        Name              tail
+        Alias             tail_gc 
+        Tag               gc
+        Path              /opt/java-gc/gc.log
+        DB                /fluent-bit/state/gc.db
+        Mem_Buf_Limit     100MB
+        Skip_Long_Lines   On
+        Refresh_Interval  5
+        Path_Key          filePath
+
+    [FILTER]
+        Name    modify
+        Match   gc
+        Add     log_type gc
+
+    [OUTPUT]
+        Name opensearch
+        Match *
+        Host ${OPENSEARCH_ENDPOINT}
+        Port 443
+        AWS_Auth On
+        AWS_Region ${AWS_REGION}
+        tls On
+        Logstash_Format On
+        Logstash_Prefix forgerock-ig-${CLUSTER_NAME}
+        Logstash_DateFormat %U.%Y
+        net.keepalive On
+        net.dns.mode TCP
+        Buffer_Size false
+        Suppress_Type_Name On

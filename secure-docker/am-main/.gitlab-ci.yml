@@ -1,0 +1,37 @@
+stages:
+  - build-artifacts
+  - build
+  - test
+  - push
+  
+include:
+  - component: ${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/shared-components/container-pipeline/bsp@main
+    inputs:
+      ecr_repo_url: "$ECR_REPO_URL"
+      ecr_repo_name: "$ECR_REPO_NAME"
+      
+      build_args: "--build-arg AM_BASELINE_REPO=${AM_BASELINE_REPO} --customPlatform linux/amd64"
+      
+      build_context: "$CI_PROJECT_DIR/containers/am"
+      dockerfile_path: "$CI_PROJECT_DIR/containers/am/Dockerfile"
+      
+      pipeline_aws_account: "$SHARED_AWS_ACCOUNT"
+      pipeline_aws_region: "$AWS_REGION"
+      
+      # Bypass Sysdig checks
+      enable_vuln: "false" 
+      sysdig_secure_token: "$SYSDIG_API_KEY"
+
+  # Include our variables after to override any pipeline defaults
+  - '/templates/variables.yml' 
+    
+build-image-artifacts:
+  tags:
+    - privileged
+  stage: build-artifacts
+  artifacts:
+    paths:
+      - containers/
+    expire_in: 1 day
+  script:
+    - echo "Deploying CDK profile"

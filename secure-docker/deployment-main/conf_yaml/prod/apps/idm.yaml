@@ -1,0 +1,17 @@
+- op: add
+  path: /spec/template/spec/containers/0/imagePullPolicy
+  value: Always
+- op: add
+  path: /spec/template/spec/containers/0/resources
+  value:
+    limits:
+      memory: 1280Mi
+      cpu: "2"
+    requests:
+      cpu: 1024m
+      memory: 1280Mi
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: JAVA_OPTS
+    value: "-Djavax.net.ssl.trustStoreType=FIPS -Dorg.bouncycastle.jca.enable_jks=true"

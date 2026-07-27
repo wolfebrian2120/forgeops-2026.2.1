@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ig
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ig
+  template:
+    metadata:
+      labels:
+        app: ig
+    spec:
+      containers:
+      - name: ig
+        image: ig
+        imagePullPolicy: Always
+        env:
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: MY_POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: KEYSTORE_PASS
+          valueFrom:
+            secretKeyRef:
+              name: ig-bcfks 
+              key: keystore.pass.bcfks 
+        envFrom:
+        - secretRef:
+            name: openig-secrets-env
+        volumeMounts:
+        - name: keystore-volume
+          mountPath: /var/run/secrets/keystore.bcfks
+          subPath: keystore.bcfks
+        - name: keystore-password-volume
+          mountPath: /var/run/secrets/keystore.pass.bcfks
+          subPath: keystore.pass.bcfks
+        - name: gc-logs
+          mountPath: /opt/java-gc
+        livenessProbe:
+          httpGet:
+            path: /kube/liveness
+            port: 8080
+          periodSeconds: 30
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /kube/readiness
+            port: 8080
+          initialDelaySeconds: 5
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            memory: 512Mi
+      - name: fb-sidecar
+        image: ${FLUENT_BIT_ECR_REPO}
+        volumeMounts:
+        - name: gc-logs
+          mountPath: /opt/java-gc
+        - name: fb-config
+          mountPath: /fluent-bit/etc/
+        - name: fb-state
+          mountPath: /fluent-bit/state  
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+          limits:
+            memory: 200Mi
+      volumes:
+      - name: keystore-volume
+        secret:
+          secretName: ig-bcfks
+          items:
+            - key: keystore.bcfks
+              path: keystore.bcfks
+      - name: keystore-password-volume
+        secret:
+          secretName: ig-bcfks
+          items:
+            - key: keystore.pass.bcfks
+              path: keystore.pass.bcfks
+      - name: gc-logs
+        emptyDir: {}
+      - name: fb-config
+        configMap:
+          name: fb-config
+      - name: fb-state
+        emptyDir: {}  

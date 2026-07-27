@@ -1,0 +1,56 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ${K8_NAMESPACE}
+components:
+- ../../image-defaulter
+
+resources:
+- ../../base/am
+- ../../base/idm
+- ../../base/amster/amster-upload
+
+patches:
+- path: am.yaml
+  target:
+    kind: Deployment
+    name: am
+- path: idm.yaml
+  target:
+    kind: Deployment
+    name: idm
+
+configMapGenerator:
+  - name: amster-files
+    files:
+    - amster/amster-import.tar.gz
+    - amster/amster-scripts.tar.gz
+
+secretGenerator:
+  - name: am-keystore
+    files:
+    - am/keystore.bcfks
+  - name: am-passwords
+    files:
+    - am/.keypass
+    - am/.storepass
+    - am/username
+  - name: amster
+    files:
+    - amster/id_rsa
+    - amster/id_rsa.pub
+  - name: idm
+    files:
+    - idm/keystore.bcfks
+  - name: idm-env-secrets
+    envs:
+    - secrets.idm-env-secrets
+  - name: amster-env-secrets
+    envs:
+    - secrets.amster-env-secrets
+  - name: am-env-secrets
+    envs:
+    - secrets.am-env-secrets
+
+generatorOptions:
+  disableNameSuffixHash: true
+

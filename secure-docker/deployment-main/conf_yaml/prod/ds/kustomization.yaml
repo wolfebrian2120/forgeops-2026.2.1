@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ${K8_NAMESPACE}
+components:
+- ../../image-defaulter
+resources:
+- ../../base/ds/idrepo
+- ../../base/ds/cts
+- ../../base/ldif-importer
+patches:
+- path: ds-idrepo.yaml
+- path: ds-cts.yaml
+
+secretGenerator:
+  - name: ds-passwords
+    files:
+    - dirmanager.pw
+    - monitor.pw
+  - name: ds-env-secrets
+    envs:
+    - secrets.ds-env-secrets
+  - name: ds-bcfks
+    files:
+    - keystore.pin.bcfks
+    - keystore.bcfks
+
+generatorOptions:
+  disableNameSuffixHash: true

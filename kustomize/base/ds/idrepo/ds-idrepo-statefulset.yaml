@@ -37,6 +37,9 @@ spec:
         fsGroup: 0
         runAsUser: 11111
       volumes:
+        - name: keystore-bcfks
+          secret:
+            secretName: ds-bcfks
         - name: ds-master-keypair
           secret:
             secretName: ds-master-keypair
@@ -60,7 +63,7 @@ spec:
         - name: init
           securityContext: {}
           image: ds
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           volumeMounts:
             - mountPath: /opt/opendj/data
               name: data
@@ -78,10 +81,12 @@ spec:
               name: keys
             - mountPath: /var/run/secrets/cloud-credentials-cache/
               name: cloud-credentials-cache
+            - mountPath: /var/run/secrets
+              name: keystore-bcfks
           command:
             - sh
             - -c
-            - /opt/opendj/runtime-scripts/init-and-restore.sh || /opt/opendj/default-scripts/init-and-restore.sh
+            - ls -lah /var/run/secrets/ && /opt/opendj/runtime-scripts/init-and-restore.sh || /opt/opendj/default-scripts/init-and-restore.sh
           env:
             - name: POD_NAME
               valueFrom:
@@ -124,7 +129,7 @@ spec:
         - name: ds
           securityContext: {}
           image: ds
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           args:
             - start-ds
           env:
@@ -190,6 +195,8 @@ spec:
               name: keys
             - mountPath: /var/run/secrets/cloud-credentials-cache/
               name: cloud-credentials-cache
+            - mountPath: /var/run/secrets
+              name: keystore-bcfks
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

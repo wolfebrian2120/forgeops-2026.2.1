@@ -1,0 +1,247 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: idm
+  labels:
+    app: idm
+spec:
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: idm
+      annotations:
+        "cluster-autoscaler.kubernetes.io/safe-to-evict": "true"
+    spec:
+      securityContext:
+        runAsUser: 11111
+        runAsGroup: 0
+        fsGroup: 0
+        
+
+      initContainers:
+      - name: fbc-init
+        image: idm
+        imagePullPolicy: Always
+        volumeMounts:
+        - mountPath: /fbc
+          name: fbc
+        command:
+        - /bin/bash
+        - -c
+        - |
+          set -euo pipefail
+
+          echo "=== Initializing IDM configuration volume ==="
+
+          # Always ensure base config exists
+          if [ ! -f /fbc/conf/repo.ds.json ]; then
+            echo "Base config not present, copying from image..."
+            cd /opt/openidm
+            cp -vr ui conf script /fbc
+          else
+            echo "Base config already present"
+          fi
+
+          echo "=== Injecting secrets.json (BCFKS, single store) ==="
+          cat > /fbc/conf/secrets.json <<'EOF'
+          {
+            "stores" : [
+              {
+                "name" : "mainKeyStore",
+                "class" : "org.forgerock.openidm.secrets.config.FileBasedStore",
+                "config" : {
+                  "file" : "&{openidm.keystore.location|/var/run/secrets/idm/keystore.bcfks}",
+                  "storetype" : "&{openidm.keystore.type|BCFKS}",
+                  "providerName" : "&{openidm.keystore.provider|BCFIPS}",
+                  "storePassword" : "&{openidm.keystore.password}",
+                  "mappings" : [
+                    {
+                      "secretId" : "idm.default",
+                      "types" : [ "ENCRYPT", "DECRYPT" ],
+                      "aliases" : [ "&{openidm.config.crypto.alias|openidm-sym-default}" ]
+                    }
+                  ]
+                }
+              },
+              {
+                "name" : "mainTrustStore",
+                "class" : "org.forgerock.openidm.secrets.config.FileBasedStore",
+                "config" : {
+                  "file" : "&{openidm.keystore.location|/var/run/secrets/idm/keystore.bcfks}",
+                  "storetype" : "&{openidm.keystore.type|BCFKS}",
+                  "providerName" : "&{openidm.keystore.provider|BCFIPS}",
+                  "storePassword" : "&{openidm.keystore.password}",
+                  "mappings" : []
+                }
+              }
+            ],
+            "populateDefaults" : false
+          }
+          EOF
+
+          echo "=== Patching repo.ds.json to remove JKS/changeit ==="
+
+          python3 - <<'PY'
+          import json, sys
+
+          p = "/fbc/conf/repo.ds.json"
+
+          with open(p) as f:
+              d = json.load(f)
+
+          sec = d.setdefault("security", {})
+          sec["keyManager"] = "none"
+          sec["trustManager"] = "file"
+          sec["fileBasedTrustManagerType"] = "BCFKS"
+          sec["fileBasedTrustManagerFile"] = "&{openidm.keystore.location|/var/run/secrets/idm/keystore.bcfks}"
+          sec["fileBasedTrustManagerPassword"] = "&{openidm.keystore.password}"
+
+          with open(p, "w") as f:
+              json.dump(d, f, indent=2)
+              f.write("\n")
+
+          PY
+
+          echo "=== Verifying repo.ds.json trust settings ==="
+          grep -nE 'fileBasedTrustManager(Type|File|Password)' /fbc/conf/repo.ds.json
+
+          echo "=== fbc-init completed successfully ==="
+
+      containers:
+      - name: openidm
+        image: idm
+        imagePullPolicy: Always
+        env:
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: OPENIDM_REPO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ds-passwords
+              key: dirmanager.pw
+        - name: USERSTORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ds-passwords
+              key: dirmanager.pw
+        - name: RS_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: amster-env-secrets
+              key: IDM_RS_CLIENT_SECRET
+
+        envFrom:
+        - configMapRef:
+            name: idm
+        - secretRef:
+            name: idm-env-secrets
+
+        livenessProbe:
+          httpGet:
+            httpHeaders:
+            - name: X-OpenIDM-Username
+              value: anonymous
+            - name: X-OpenIDM-Password
+              value: anonymous
+            - name: X-OpenIDM-NoSession
+              value: "true"
+            path: /openidm/info/ping
+            port: 8080
+          initialDelaySeconds: 120
+          periodSeconds: 60
+          timeoutSeconds: 5
+
+        readinessProbe:
+          httpGet:
+            httpHeaders:
+            - name: X-OpenIDM-Username
+              value: anonymous
+            - name: X-OpenIDM-Password
+              value: anonymous
+            - name: X-OpenIDM-NoSession
+              value: "true"
+            path: /openidm/info/ping
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+
+        ports:
+        - containerPort: 8080
+        - containerPort: 8443
+
+        resources:
+          limits:
+            memory: 1024Mi
+          requests:
+            cpu: 250m
+            memory: 1024Mi
+
+        volumeMounts:
+        - mountPath: /var/run/secrets/idm
+          name: idm-secrets
+        - mountPath: /opt/openidm/logs
+          name: logs
+        - mountPath: /opt/openidm/audit
+          name: audit-logs
+        - mountPath: /var/run/openidm/logging
+          name: idm-logging-properties
+        - name: fbc
+          mountPath: /opt/openidm/conf
+          subPath: conf
+        - name: fbc
+          mountPath: /opt/openidm/ui
+          subPath: ui
+        - name: fbc
+          mountPath: /opt/openidm/script
+          subPath: script
+        - name: gc-logs
+          mountPath: /opt/java-gc
+
+      - name: fb-sidecar
+        image: ${FLUENT_BIT_ECR_REPO}
+        imagePullPolicy: Always
+        envFrom:
+          - configMapRef:
+              name: idm-gc-audit-fb-config
+        volumeMounts:
+          - mountPath: /opt/openidm/conf
+            name: fbc
+          - mountPath: /var/run/secrets/idm
+            name: idm-secrets
+          - mountPath: /var/run/openidm/logging
+            name: idm-logging-properties
+          - mountPath: /fluent-bit/etc
+            name: idm-gc-audit-fb-config
+          - mountPath: /fluent-bit/etc/state
+            name: fluent-bit-state
+          - mountPath: /opt/openidm/audit
+            name: audit-logs
+          - mountPath: /opt/java-gc
+            name: gc-logs
+
+      terminationGracePeriodSeconds: 10
+
+      volumes:
+      - name: fbc
+        emptyDir: {}
+      - name: idm-secrets
+        secret:
+          secretName: idm
+      - name: fluent-bit-state
+        emptyDir: {}
+      - name: logs
+        emptyDir: {}
+      - name: gc-logs
+        emptyDir: {}
+      - name: audit-logs
+        emptyDir: {}
+      - name: idm-logging-properties
+        configMap:
+          name: idm-logging-properties
+      - name: idm-gc-audit-fb-config
+        configMap:
+          name: idm-gc-audit-fb-config

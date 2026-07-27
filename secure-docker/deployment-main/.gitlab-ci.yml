@@ -1,0 +1,98 @@
+include: '/templates/pipeline.yml'
+
+     
+##################
+# Deploy PROD
+##################
+
+deploy-prod:
+  environment: 
+    name: production
+    url: "https://${INGRESS_HOSTNAME}"
+  variables:
+    DEPLOY_FOLDER: prod
+  rules:
+    - if: $CI_COMMIT_BRANCH == $PROD_BRANCH
+      changes:
+        - conf_yaml/**/*
+    - if: $CI_COMMIT_BRANCH == $PROD_BRANCH && ($CI_PIPELINE_SOURCE == "web" || $CI_JOB_MANUAL == "true")
+  extends: .deploy-resources
+
+  
+##################
+# Deploy TEST
+##################
+
+deploy-test:
+  environment: 
+    name: testing
+    on_stop: stop-test
+    url: "https://${INGRESS_HOSTNAME}"
+  variables:
+    DEPLOY_FOLDER: test
+  rules:
+    - if: $CI_COMMIT_BRANCH == $TEST_BRANCH
+      changes:
+        - conf_yaml/**/*
+    - if: $CI_COMMIT_BRANCH == $TEST_BRANCH && ($CI_PIPELINE_SOURCE == "web" || $CI_JOB_MANUAL == "true")
+  extends: .deploy-resources
+
+stop-test:
+  stage: deploy-resources
+  environment: 
+    name: testing
+    action: stop
+  rules:
+    - if: $CI_COMMIT_BRANCH == $TEST_BRANCH
+      when: manual
+      changes:
+        - conf_yaml/**/*
+    - if: $CI_COMMIT_BRANCH == $TEST_BRANCH && ($CI_PIPELINE_SOURCE == "web" || $CI_JOB_MANUAL == "true")
+      when: manual
+  variables:
+    DEPLOY_FOLDER: test
+  extends: .stop-deployment
+  
+##################
+# Deploy DEV
+##################
+
+deploy-dev:
+  environment: 
+    name: development
+    on_stop: stop-dev
+  variables:
+    DEPLOY_FOLDER: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH
+      changes:
+        - conf_yaml/**/*
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH && ($CI_PIPELINE_SOURCE == "web" || $CI_JOB_MANUAL == "true")
+  extends: .deploy-resources
+
+stop-dev:
+  stage: deploy-resources
+  environment: 
+    name: development
+    action: stop
+  rules:
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH
+      when: manual
+      changes:
+        - conf_yaml/**/*
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH && ($CI_PIPELINE_SOURCE == "web" || $CI_JOB_MANUAL == "true")
+      when: manual
+  variables:
+    DEPLOY_FOLDER: dev
+  extends: .stop-deployment
+
+##################
+# RESTART JOB
+##################
+
+manual-restart:
+  stage: manual-restart
+  rules:
+  - when: manual
+  allow_failure: true
+  extends: .manual-restart

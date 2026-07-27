@@ -1,0 +1,10 @@
+variables:
+  # Updated to match the pattern of your other working pipelines
+  TENANT_ROLE: "arn:${AWS_PARTITION}:iam::${SHARED_AWS_ACCOUNT}:role/cms_gitlab_role"
+  
+  ECR_REPO_URL: "${SHARED_AWS_ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+  
+  # CHANGE: Aligning with the standard naming convention
+  ECR_REPO_NAME: "cms_gitlab_repository/am"
+
+  AM_BASELINE_REPO: "${SHARED_AWS_ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com/cms_gitlab_repository/am:v8.0.2"

@@ -1,0 +1,6 @@
+variables:
+  TENANT_ROLE: "arn:${AWS_PARTITION}:iam::${SHARED_AWS_ACCOUNT}:role/cms_gitlab_role"
+  ECR_REPO_URL: "${SHARED_AWS_ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+  ECR_REPO_NAME: "cms_gitlab_repository/ig"
+
+  IG_BASELINE_REPO: "${SHARED_AWS_ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com/cms_gitlab_repository/ig:v2025.11.0_1"

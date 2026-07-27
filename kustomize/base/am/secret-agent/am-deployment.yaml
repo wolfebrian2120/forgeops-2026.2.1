@@ -49,7 +49,9 @@ spec:
               - secret:
                   name: am-passwords
               - secret:
-                  name: am-keystore
+                  name: am-keystore-bcfks
+              - secret:
+                  name: am-keystore-boot
         - name: amster-key
           secret:
             secretName: amster
@@ -59,6 +61,8 @@ spec:
         - name: truststore
           projected:
             sources:
+              - secret:
+                  name: ds-ssl-cert
               - secret:
                   name: ds-ssl-keypair
               - secret:
@@ -126,10 +130,14 @@ spec:
               value: changeit
             - name: AM_PEM_TRUSTSTORE
               value: /usr/lib/ssl/cert.pem
+            #- name: AM_PEM_TRUSTSTORE_DS
+            #  value: /var/run/secrets/truststore/ca.crt
             - name: AM_PEM_TRUSTSTORE_DS
-              value: /var/run/secrets/truststore/ca.crt
+              value: /var/run/secrets/truststore/ds-ssl-cert.pem
+            #- name: AM_PEM_TRUSTSTORE_EXTRA
+            #  value: /var/run/secrets/truststore/certificates
             - name: AM_PEM_TRUSTSTORE_EXTRA
-              value: /var/run/secrets/truststore/certificates
+              value: /var/run/secrets/truststore/ca.crt
       containers:
         - name: openam
           securityContext: {}
@@ -201,6 +209,10 @@ spec:
               subPath: amtruststore
             - name: am-secrets
               mountPath: /var/run/secrets/am
+            - name: am-secrets
+              mountPath: /home/forgerock/openam/security/keystores
+            - name: am-secrets
+              mountPath: /home/forgerock/openam/security/keystores/boot
             - name: amster-key
               mountPath: /var/run/secrets/amster
             - name: fbc

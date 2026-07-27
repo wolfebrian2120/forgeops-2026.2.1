@@ -1,0 +1,25 @@
+{
+  "metadata" : {
+    "realm" : null,
+    "entityType" : "ScriptingService",
+    "entityId" : "default/OAUTH2_DYNAMIC_CLIENT_REGISTRATION/engineConfiguration",
+    "uid" : "ou=engineConfiguration,ou=OAUTH2_DYNAMIC_CLIENT_REGISTRATION,ou=default,ou=GlobalConfig,ou=1.0,ou=ScriptingService,ou=services,ou=am-config",
+    "sunServiceID" : "engineConfiguration",
+    "objectClass" : [
+      "top",
+      "sunServiceComponent"
+    ],
+    "pathParams" : { },
+    "ou" : [
+      "engineConfiguration"
+    ]
+  },
+  "data" : {
+    "_type" : {
+      "_id" : "ScriptingService",
+      "collection" : false,
+      "name" : "ScriptingService"
+    },
+    "_id" : "default/OAUTH2_DYNAMIC_CLIENT_REGISTRATION/engineConfiguration"
+  }
+}

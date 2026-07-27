@@ -1,0 +1,29 @@
+{
+  "metadata" : {
+    "realm" : "/",
+    "entityType" : "ZeroPageLoginNode",
+    "entityId" : "default/6c24a892-4bae-48ad-8d9c-8061257c9ed7",
+    "uid" : "ou=6c24a892-4bae-48ad-8d9c-8061257c9ed7,ou=default,ou=OrganizationConfig,ou=1.0,ou=ZeroPageLoginNode,ou=services,ou=am-config",
+    "sunServiceID" : "instance",
+    "objectClass" : [
+      "top",
+      "sunServiceComponent"
+    ],
+    "pathParams" : { },
+    "ou" : null
+  },
+  "data" : {
+    "usernameHeader" : "X-OpenAM-Username",
+    "_type" : {
+      "_id" : "ZeroPageLoginNode",
+      "name" : "ZeroPageLoginNode",
+      "collection" : false
+    },
+    "referrerWhiteList" : [
+      
+    ],
+    "_id" : "default/6c24a892-4bae-48ad-8d9c-8061257c9ed7",
+    "allowWithoutReferer" : true,
+    "passwordHeader" : "X-OpenAM-Password"
+  }
+}

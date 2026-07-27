@@ -35,6 +35,27 @@ data:
     if [ -f "$AM_DEFAULT_TRUSTSTORE" ] && { [ -f "$AM_PEM_TRUSTSTORE" ] || [ -f "$AM_PEM_TRUSTSTORE_DS" ] || [ -f "$AM_PEM_TRUSTSTORE_EXTRA" ] ; }; then
         TRUSTSTORE_PATH="${TRUSTSTORE_PATH:-/home/forgerock/amtruststore}"
         TRUSTSTORE_PASSWORD="${TRUSTSTORE_PASSWORD:-changeit}"
+       
+        default_truststore=$(ls -lah "$AM_DEFAULT_TRUSTSTORE" 2>/dev/null ||echo "  (notfound)")
+        am_truststore=$(ls -lah "$AM_PEM_TRUSTSTORE" 2>/dev/null || echo "  (notfound)")
+        ds_truststore=$(ls -lah "$AM_PEM_TRUSTSTORE_DS" 2>/dev/null || echo "  (notfound)")
+        am_truststore_extra=$(ls -lah "$AM_PEM_TRUSTSTORE_EXTRA" 2>/dev/null || echo "  (notfound)") 
+        truststore_dir=$(ls -lah "/var/run/secrets/truststore" 2>/dev/null || echo "  (notfound)") 
+
+        echo "Default Truststore:"
+        echo "$default_truststore"
+        echo
+        echo "AM Truststore:"
+        echo "$am_truststore"
+        echo
+        echo "DS Truststore:"
+        echo "$ds_truststore"
+        echo
+        echo "AM Truststore Extra:"
+        echo "$am_truststore_extra"
+        echo "Truststore DIR:"
+        echo "$truststore_dir"
+        
         echo "Copying ${AM_DEFAULT_TRUSTSTORE} to ${TRUSTSTORE_PATH}"
         cp ${AM_DEFAULT_TRUSTSTORE} ${TRUSTSTORE_PATH}
         # Combine certs in a single file
@@ -45,6 +66,7 @@ data:
         # Calculate the number of certs in the PEM file
         CERTS=$(grep 'END CERTIFICATE' am_combined_truststore| wc -l)
         echo "Found (${CERTS}) certificates in am_combined_truststore"
+        echo ""
         echo "Importing (${CERTS}) certificates into ${TRUSTSTORE_PATH}"
         # For every cert in the PEM file, extract it and import into the JKS truststore
         for N in $(seq 0 $(($CERTS - 1))); do
